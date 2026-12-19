@@ -1,0 +1,38 @@
+# 金鑰
+.env
+.env.*
+!.env.example
+
+# 個人真實資料
+data/private/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Gradio 產生的檔案
+.gradio/
+
+# 測試用索引，可重新產生
+knowledge/index/draft/
+
+# 個人上課紀錄的原始檔案
+我的健身紀錄/
+
+# 只在本機使用：舊版備份、課程作業說明、含學號姓名的規劃文件
+archive/
+第*作業*.md
+第*週*.md
+第*周*.md
+課程作業知識統整.md
+images/
+期末專案實作規劃*.md
+期末專案發想說明*.md
+期末專案繳交規定*.md
+期末專案簡報*.md
+
+# 編輯器與 Claude 的設定
+.claude/
+.vscode/

@@ -1,0 +1,3 @@
+# Mac 安裝檔必須是 LF 換行，Windows 安裝檔維持 CRLF，不受各電腦的 git 設定影響
+setup.command text eol=lf
+*.bat text eol=crlf

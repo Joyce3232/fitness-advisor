@@ -1,0 +1,27 @@
+{
+  "model": "google/embeddinggemma-2",
+  "revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+  "fingerprint": "ea147ba051d4cfb3b588bb94c965abd9eedb8fc038e3c932b99cb34d254d540e",
+  "doc_ids": [
+    "doc_001",
+    "doc_002",
+    "doc_003",
+    "doc_004",
+    "doc_005",
+    "doc_006",
+    "doc_007",
+    "doc_008",
+    "doc_009",
+    "doc_010",
+    "doc_011",
+    "doc_012",
+    "doc_013",
+    "doc_014",
+    "doc_015",
+    "doc_016",
+    "doc_017",
+    "doc_018",
+    "doc_019",
+    "doc_020"
+  ]
+}
