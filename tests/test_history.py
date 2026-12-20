@@ -2,6 +2,7 @@
 
 import gc
 import tempfile
+import threading
 import unittest
 import warnings
 from pathlib import Path
@@ -148,6 +149,32 @@ class AppHistoryTest(TemporaryLog):
         self.assertEqual(SAMPLE_LOG.read_bytes(), before)
         self.assertFalse(self.path.exists())
 
+    def test_trial_log_is_separate_from_private_log(self):
+        trial = self.path.with_name("trial.csv")
+        with patch("app.TRIAL_LOG", trial):
+            self.assertIn("已儲存 1 筆", app.on_save(self.rows, app.TRIAL, False))
+            loaded = app.on_load_history(app.TRIAL, None, False)
+            self.assertEqual(loaded[4], self.rows)
+            self.assertEqual(app.report_dates(app.TRIAL, False), ["2026-11-01"])
+            self.rows[0][2] = "65"
+            self.assertTrue(app.on_edit_history(self.rows, app.TRIAL, loaded[5], False)[0])
+            # 其他人在載入後改過時，不可以覆寫。
+            self.assertFalse(app.on_edit_history(self.rows, app.TRIAL, loaded[5], False)[0])
+            self.assertEqual(load_log(trial)[0]["weight"], 65)
+        self.assertFalse(self.path.exists())
+
+    def test_public_app_cannot_enable_private_log(self):
+        with self.assertRaises(ValueError):
+            app.build_app(allow_private=True, allow_trial=True)
+
+    def test_simultaneous_saves_keep_every_entry(self):
+        threads = [threading.Thread(target=add_entries, args=(self.path, [make_entry(day)])) for day in range(1, 21)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(len(load_log(self.path)), 20)
+
     def test_sample_is_read_only_in_local_mode(self):
         self.assertIn("不能儲存", app.on_save(self.rows, app.SAMPLE, True))
 
@@ -169,6 +196,8 @@ class AppHistoryTest(TemporaryLog):
             warnings.simplefilter("ignore", ResourceWarning)  # Gradio 沒有啟動伺服器時的提醒
             self.assertEqual(len(choices(app.build_app())), 1)
             self.assertEqual(len(choices(app.build_app(allow_private=True))), 2)
+            trial = [value for _, value in choices(app.build_app(allow_trial=True))]
+            self.assertEqual(trial, [app.TRIAL, app.SAMPLE])  # 公開網址沒有「我的紀錄」
             gc.collect()
 
 

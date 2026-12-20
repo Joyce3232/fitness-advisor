@@ -6,6 +6,9 @@
 # 個人真實資料
 data/private/
 
+# 公開網址訪客輸入的試用紀錄
+data/trial/
+
 # Python
 __pycache__/
 *.pyc

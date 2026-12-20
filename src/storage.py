@@ -8,6 +8,7 @@ import csv
 import hashlib
 import os
 import shutil
+import threading
 from datetime import date
 
 from src.llm import ROOT
@@ -16,6 +17,10 @@ from src.table import LOAD_LABELS, entries_to_rows, rows_to_entries
 
 PRIVATE_LOG = ROOT / "data" / "private" / "training_log.csv"
 SAMPLE_LOG = ROOT / "data" / "sample" / "training_log.csv"
+TRIAL_LOG = ROOT / "data" / "trial" / "training_log.csv"  # 公開網址的訪客共用，和個人紀錄分開
+
+# 公開網址可能有多人同時儲存，一次只處理一個寫入，避免互相覆蓋。
+_WRITE_LOCK = threading.Lock()
 
 
 class StorageError(Exception):
@@ -51,10 +56,11 @@ def _sorted(entries):
 
 def add_entries(path, entries):
     """加入新的紀錄，完全相同的不重複加入。回傳 (加入的筆數, 略過的筆數)。"""
-    saved = load_log(path)
-    new = without_duplicates(entries, saved)
-    if new:
-        _write(path, _sorted(saved + new))
+    with _WRITE_LOCK:
+        saved = load_log(path)
+        new = without_duplicates(entries, saved)
+        if new:
+            _write(path, _sorted(saved + new))
     return len(new), len(entries) - len(new)
 
 
@@ -68,16 +74,17 @@ def replace_log(path, entries, version):
 
     version 是載入時的 log_version()；檔案在這之後變動過時不覆寫，避免蓋掉新的紀錄。
     """
-    if version != log_version(path):
-        raise StorageError("紀錄在載入後已經變動，請先按「重新載入」再修改。")
     if not entries:
         raise StorageError("表格沒有資料，為了避免誤刪，沒有儲存。")
-    try:
-        if path.exists():
-            shutil.copyfile(path, path.with_name(path.name + ".bak"))
-    except OSError as error:
-        raise StorageError("無法備份原本的紀錄，所以沒有儲存。") from error
-    _write(path, _sorted(entries))
+    with _WRITE_LOCK:
+        if version != log_version(path):
+            raise StorageError("紀錄在載入後已經變動，請先按「重新載入」再修改。")
+        try:
+            if path.exists():
+                shutil.copyfile(path, path.with_name(path.name + ".bak"))
+        except OSError as error:
+            raise StorageError("無法備份原本的紀錄，所以沒有儲存。") from error
+        _write(path, _sorted(entries))
 
 
 def log_version(path):

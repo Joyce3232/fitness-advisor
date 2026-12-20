@@ -24,7 +24,9 @@ from src.parser import ParseError, parse_text
 from src.report import DISCLAIMER, SINGLE, WEEK, build_report, report_entries, trend_chart
 from src.report_docx import build_docx
 from src.retriever import RetrieverError
-from src.storage import PRIVATE_LOG, SAMPLE_LOG, StorageError, add_entries, load_log, log_version, replace_log
+from src.storage import (
+    PRIVATE_LOG, SAMPLE_LOG, TRIAL_LOG, StorageError, add_entries, load_log, log_version, replace_log,
+)
 from src.style import CSS, LOAD_THEME_JS, THEME, TOGGLE_THEME_JS
 from src.table import (
     HEADERS, OVERVIEW_HEADERS, RESULT_HEADERS, SUMMARY_HEADERS,
@@ -56,7 +58,8 @@ PARSE_HINT = "按下「解析」後，會在這裡顯示表格，讓你核對和
 RESULT_HINT = "按下「確認並計算」後，會在這裡顯示訓練量與估算 1RM。"
 ADVICE_HINT = "按下「產生訓練建議」後，會在這裡顯示建議與參考依據。"
 REPORT_HINT = "按下「產生報告」後，會在這裡提供下載檔案。"
-PUBLIC_HINT = "公開網址不能儲存紀錄。"
+PUBLIC_HINT = "這裡只能使用示範資料，不能儲存紀錄。"
+TRIAL_HINT = "⚠️ 「共用試用紀錄」會存在主持人的電腦，所有拿到網址的人都能看到、修改和刪除。請只輸入虛構資料。"
 CHAT_HINT = "可以問訓練觀念或這次的建議，例如「RPE 是什麼？」。回答只根據知識庫，並附上參考來源。"
 
 CHAT_HELP = """
@@ -68,7 +71,7 @@ CHAT_HELP = """
 CHAT_SAFETY = "**⚠️ 安全提醒**：提到疼痛或不適時，顧問只會提醒你停止並諮詢醫師或物理治療師，不會判斷傷勢。"
 CHAT_EXAMPLES = ["RPE 是什麼？", "什麼時候可以增加重量？", "為什麼這次的建議不加重？"]
 
-MY_LOG, SAMPLE = "我的紀錄", "示範資料（虛構）"
+MY_LOG, SAMPLE, TRIAL = "我的紀錄", "示範資料（虛構）", "共用試用紀錄"
 
 # 報告含有個人資料，只放在暫存資料夾，關閉程式時自動刪除。
 REPORT_FOLDER = tempfile.TemporaryDirectory(prefix="fitness-report-", ignore_cleanup_errors=True)
@@ -189,21 +192,24 @@ def on_edit():
 
 
 def log_path(source, allow_private):
-    """決定讀取哪一份紀錄。公開網址一律使用虛構資料，不採用畫面傳來的選項。"""
+    """決定讀取哪一份紀錄。沒有 allow_private 時，不論畫面傳來什麼選項，都不會使用個人紀錄。"""
+    if source == TRIAL:
+        return TRIAL_LOG
     return PRIVATE_LOG if allow_private and source == MY_LOG else SAMPLE_LOG
 
 
 def on_save(rows, source, allow_private):
-    """儲存確認過的紀錄。只能存到自己的紀錄，不會改動示範資料。"""
-    if log_path(source, allow_private) != PRIVATE_LOG:
-        return "⚠️ 目前使用虛構的示範資料，不能儲存。" + ("請先在上方改選「我的紀錄」。" if allow_private else "")
+    """儲存確認過的紀錄。只能存到自己的紀錄或共用試用紀錄，不會改動示範資料。"""
+    path = log_path(source, allow_private)
+    if path == SAMPLE_LOG:
+        return f"⚠️ 目前使用虛構的示範資料，不能儲存。請先在上方改選「{MY_LOG if allow_private else TRIAL}」。"
     entries, errors, _ = rows_to_entries(rows, date.today())
     if errors:
         return bullet_list("⚠️ 請先修正以下問題，再儲存", errors)
     if not entries:
         return "⚠️ 沒有資料可以儲存，請先解析或自行填寫。"
     try:
-        added, skipped = add_entries(PRIVATE_LOG, entries)
+        added, skipped = add_entries(path, entries)
     except StorageError as error:
         return f"⚠️ {error}"
     status = f"✅ 已儲存 {added} 筆紀錄。" if added else "沒有新增紀錄。"
@@ -239,16 +245,17 @@ def on_select_exercise(source, exercise, allow_private):
 
 def on_edit_history(rows, source, version, allow_private):
     """儲存修改後的歷史紀錄；整列清空代表刪除。回傳 (是否成功, 說明)。"""
-    if log_path(source, allow_private) != PRIVATE_LOG:
+    path = log_path(source, allow_private)
+    if path == SAMPLE_LOG:
         return False, "⚠️ 虛構的示範資料不能修改。"
     entries, errors, _ = rows_to_entries(rows, date.today())
     if errors:
         return False, bullet_list("⚠️ 請先修正以下問題，再儲存", errors)
     try:
-        replace_log(PRIVATE_LOG, entries, version)
+        replace_log(path, entries, version)
     except StorageError as error:
         return False, f"⚠️ {error}"
-    return True, f"✅ 已儲存修改，目前共有 {len(entries)} 筆紀錄。修改前的內容備份在 {PRIVATE_LOG.name}.bak。"
+    return True, f"✅ 已儲存修改，目前共有 {len(entries)} 筆紀錄。修改前的內容備份在 {path.name}.bak。"
 
 
 TARGET_ERROR = "⚠️ 每組目標次數請填 1～100 的整數，例如 16；不需要時請留空。"
@@ -349,6 +356,8 @@ def on_advise(text, goal, experience, days, equipment, injuries, soreness_confir
     note = f"> 依據：{period}的紀錄，並與之前所有已儲存的紀錄比較。"
     if path == SAMPLE_LOG:
         note += "這些是**虛構的示範資料**，不是你自己的紀錄。"
+    elif path == TRIAL_LOG:
+        note += "這些是**共用試用紀錄**，可能包含其他人輸入的內容。"
     return note + "\n\n" + format_advice(result)
 
 
@@ -410,8 +419,18 @@ def action_button(label, **options):
     return gr.Button(label, variant="primary", elem_classes="action", **options)
 
 
-def build_app(allow_private=False):
-    """allow_private 為 True 時才能讀寫個人紀錄，只能在沒有公開網址時使用。"""
+def build_app(allow_private=False, allow_trial=False):
+    """allow_private 為 True 時才能讀寫個人紀錄，只能在沒有公開網址時使用。
+
+    allow_trial 為 True 時提供訪客共用的試用紀錄，用於公開網址，不能和 allow_private 同時開啟。
+    兩者都是 False 時（例如 Colab）只能使用示範資料。
+    """
+    if allow_private and allow_trial:
+        raise ValueError("公開網址不能使用個人紀錄。")
+    can_save = allow_private or allow_trial
+    sources = [MY_LOG, SAMPLE] if allow_private else [TRIAL, SAMPLE] if allow_trial else [SAMPLE]
+    source_hint = ("「我的紀錄」只存在這台電腦。截圖或展示時，請改用示範資料。" if allow_private
+                   else TRIAL_HINT if allow_trial else PUBLIC_HINT)
     # 關閉使用統計，避免額外傳送資料。
     with gr.Blocks(title="健身阻力訓練 AI 顧問", analytics_enabled=False, delete_cache=(3600, 3600), fill_width=True) as demo:
         # 資料來源會影響儲存、趨勢、建議與報告，因此放在所有分頁的上方。
@@ -419,9 +438,7 @@ def build_app(allow_private=False):
             gr.Markdown("# 健身阻力訓練 AI 顧問\n用平常的說法輸入訓練內容，確認後計算訓練量與估算 1RM，並取得有依據的訓練建議。",
                         elem_classes="header")
             source = gr.Radio(
-                [MY_LOG, SAMPLE] if allow_private else [SAMPLE], value=MY_LOG if allow_private else SAMPLE, label="資料來源",
-                info="「我的紀錄」只存在這台電腦。截圖或展示時，請改用示範資料。" if allow_private else PUBLIC_HINT,
-                elem_classes="source",
+                sources, value=sources[0], label="資料來源", info=source_hint, elem_classes="source",
             )
             theme_button = gr.Button("切換深色", elem_id="theme-button", elem_classes="theme-button")
             theme_button.click(None, js=TOGGLE_THEME_JS)
@@ -457,8 +474,8 @@ def build_app(allow_private=False):
                                 headers=RESULT_HEADERS, interactive=False, show_row_numbers=True, label="每筆資料", wrap=True,
                             )
                             help_text("名詞說明：訓練量與 1RM", RESULT_HELP)
-                            save_button = action_button("儲存這次紀錄", interactive=allow_private)
-                            save_status = gr.Markdown("" if allow_private else PUBLIC_HINT)
+                            save_button = action_button("儲存這次紀錄", interactive=can_save)
+                            save_status = gr.Markdown("" if can_save else PUBLIC_HINT)
 
         with gr.Tab("歷史與趨勢"):
             with card("歷史摘要與趨勢圖"):
@@ -471,7 +488,7 @@ def build_app(allow_private=False):
                     with gr.Column():
                         exercise = gr.Dropdown([], label="選擇動作", interactive=True)
                         chart = gr.Plot(label="趨勢圖", show_label=False, elem_classes="chart")
-            with gr.Column(visible=allow_private), card("修改或刪除歷史紀錄"):
+            with gr.Column(visible=can_save), card("修改或刪除歷史紀錄"):
                 with gr.Accordion("展開表格", open=False, elem_classes="help"):
                     gr.Markdown("點兩下儲存格可以修改。要刪除時，在該列按右鍵選「刪除列」。完成後按「儲存修改」。")
                     history_table = gr.Dataframe(
@@ -602,7 +619,7 @@ def build_app(allow_private=False):
         parse_button.click(parse, text, [table, parse_status, table_area, *results], cancels=[advising])
         calculate_button.click(lambda rows: show_results(on_calculate(rows)), table, results, cancels=[advising])
         table.input(lambda: show_results(on_edit()), None, results, cancels=[advising])
-        if allow_private:
+        if can_save:
             for button in (parse_button, calculate_button):
                 button.click(lambda: "", None, save_status)
         for component in [*profile, target, source, scope, end]:
@@ -620,4 +637,4 @@ if __name__ == "__main__":
         options = launch_options(share)
     except ValueError as error:
         sys.exit(f"[失敗] {error}")
-    build_app(allow_private=not share).launch(inbrowser=True, **options)
+    build_app(allow_private=not share, allow_trial=share).launch(inbrowser=True, **options)

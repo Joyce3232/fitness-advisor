@@ -75,6 +75,7 @@
 │   └── index/                 # FAISS 索引與設定
 ├── data/
 │   ├── private/               # 個人真實資料，不可公開
+│   ├── trial/                 # 公開網址的共用試用紀錄，不上傳
 │   └── sample/                # 虛構的示範資料
 └── tests/                     # 測試程式與測試句
 ```
@@ -152,6 +153,7 @@
 - 可以上傳 `.docx` 或 `.txt`（2 MB、1000 字以內）。程式只取出文字放進輸入框，使用者確認並按「解析」後才傳送給模型，不可直接儲存；上傳的暫存副本讀取後立即刪除。
 - 內容完全相同的紀錄不重複儲存。修改歷史紀錄前先備份成 `.bak`；檔案內容不正確時停止並說明，不可略過或覆寫。
 - `build_app()` 預設不能讀寫個人紀錄，只有本機執行時才以 `allow_private=True` 開啟。
+- 公開網址以 `allow_trial=True` 提供「共用試用紀錄」，存在 `data/trial/training_log.csv`，由所有訪客共用並可修改。它和 `allow_private` 不可同時開啟，畫面必須直接提醒「所有拿到網址的人都看得到，請只輸入虛構資料」。
 
 ## 5. 計算規則
 
@@ -379,7 +381,7 @@ verified: false
 - `data/private/` 的真實訓練紀錄與個人設定不可上傳到 GitHub，建立 Git repository 時必須加入 `.gitignore`。
 - 截圖、測試與公開展示只能使用 `data/sample/` 的虛構資料。
 - Gradio 必須關閉使用統計（`analytics_enabled=False`）與瀏覽器執行紀錄（`run_history=False`）。瀏覽器只保存深色或淺色的選擇，不保存訓練資料。
-- 公開的 Gradio 網址不可讀取或寫入 `data/private/`。
+- 公開的 Gradio 網址不可讀取或寫入 `data/private/`，只能使用示範資料與 `data/trial/` 的共用試用紀錄。`data/trial/` 不可上傳到 GitHub。
 - 臨時公開網址只能以 `python app.py --share` 開啟，必須先在 `.env` 設定 `SHARE_USERNAME` 與 `SHARE_PASSWORD`（至少 8 個字元），用完立即關閉。未設定時程式必須拒絕公開。
 - Colab 展示版以 `share=False` 開啟網頁，使用 Colab 的私人網址（只有執行筆記本的人看得到），不產生公開網址，並使用 `allow_private=False`。
 
