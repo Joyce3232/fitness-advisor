@@ -131,13 +131,20 @@ def find_doc_ids(text):
     return list(dict.fromkeys(f"doc_{number}" for number in _DOC_ID.findall(text)))
 
 
+_TRADITIONAL_RANGE = re.compile(r"8\s*[~\-–到至]\s*12\s*下|60\s*%?\s*[~\-–到至]\s*80\s*%")
+# 「並無必須的 8～12 下範圍」是在說明 doc_003 的結論，不是拿範圍當理由。
+_DENIES_RANGE = re.compile(
+    r"(?:沒有|[並也]無|並非|不是)[^,]{0,6}(?:必須|必要|理想|最佳|固定|特定|唯一|一定)|不必(?:拘泥|侷限|局限|限)|不(?:侷|局)限")
+
+
 def check_citations(text, docs):
     known = {doc["doc_id"] for doc in docs}
     problems = [f"引用編號 {doc_id} 不在這次的檢索結果中" for doc_id in find_doc_ids(text) if doc_id not in known]
     # 測試時發現模型常把 doc_003 提到的傳統觀念當成依據，但該文件的結論正好相反。doc_002 則有建議新手做 8～12 下。
-    plain = unicodedata.normalize("NFKC", text)
-    if "doc_003" in text and "doc_002" not in text and re.search(
-        r"8\s*[~\-–到至]\s*12\s*下|60\s*%?\s*[~\-–到至]\s*80\s*%", plain
+    # 逐個短句判斷，避免前半句否定、後半句仍拿範圍當理由時漏掉。
+    clauses = re.split(r"[,。;\n]", unicodedata.normalize("NFKC", text))
+    if "doc_003" in text and "doc_002" not in text and any(
+        _TRADITIONAL_RANGE.search(clause) and not _DENIES_RANGE.search(clause) for clause in clauses
     ):
         problems.append("doc_003 的結論是沒有理想的增肌次數區間，不可用 8～12 下或 60～80% 當作理由")
     return problems

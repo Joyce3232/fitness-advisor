@@ -94,6 +94,18 @@ class AdviceCheckTest(unittest.TestCase):
         self.assertTrue(check_citations("符合 8–12 下的增肌範圍 [doc_003]", docs))
         self.assertEqual(check_citations("大約還能再做 2～3 下 [doc_003]", docs), [])
 
+    def test_denying_the_range_is_not_a_problem(self):
+        docs = [{"doc_id": "doc_003"}]
+        # 第一句是 Colab 實際產生、曾被誤判的內容。
+        for text in ("增肌並無必須的 8–12 下或 60–80% 1RM 範圍，使用者已在 79% 1RM 進行 8 下 [doc_003]",
+                     "沒有理想的 8～12 下區間 [doc_003]", "次數不必侷限在 8～12 下 [doc_003]"):
+            with self.subTest(text=text):
+                self.assertEqual(check_citations(text, docs), [])
+        for text in ("沒有理想的增肌區間，但 8～12 下最有效 [doc_003]", "沒有餘力時改做 8～12 下 [doc_003]",
+                     "並無必須的 8～12 下範圍。建議使用 60～80% 1RM 來增肌 [doc_003]"):
+            with self.subTest(text=text):
+                self.assertTrue(check_citations(text, docs))
+
     def test_bold_list_numbers_are_not_values(self):
         self.assertEqual(check_numbers("**1. 停止肩推**", "無"), [])
 
