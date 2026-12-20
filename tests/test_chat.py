@@ -69,6 +69,10 @@ class AnswerTest(unittest.TestCase):
         self.assertIn("引用", result["problems"])
         self.assertIn("請小心參考", format_answer(result))
 
+    def test_half_width_tilde_is_replaced(self):
+        result = {"text": "回答", "references": [], "problems": {"數字": ["「8~10 下」", "「2~3 組」"]}, "used": []}
+        self.assertNotIn("~", format_answer(result))
+
     def test_advice_numbers_are_allowed(self):
         advice = "## 訓練建議\n下次重量改為單手約 12.2～13.2 kg，每組 10 下。"
         call = FakeCall("因為你比目標多做了 1 下，所以建議改為 12.2～13.2 kg [doc_001]。")

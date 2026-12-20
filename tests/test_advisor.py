@@ -4,7 +4,7 @@ import json
 import unittest
 
 from src.advisor import (
-    AdvisorError, MAX_DOCS, advise, build_facts, build_queries, cited_docs, clean_text, explain_terms,
+    AdvisorError, MAX_DOCS, advise, build_facts, build_queries, cited_docs, clean_text, describe_checks, explain_terms,
     format_references, make_plan, missing_profile, next_session, retrieve,
 )
 from src.checks import assess_risk
@@ -259,6 +259,13 @@ class AdviseTest(unittest.TestCase):
     def test_special_characters_are_normalized(self):
         self.assertEqual(clean_text("【doc_001、doc_002】"), "[doc_001][doc_002]")
         self.assertEqual(clean_text("共 3\u202f920\u00a0kg，2\u20113 分鐘"), "共 3920 kg，2-3 分鐘")
+
+    def test_half_width_tilde_never_becomes_strikethrough(self):
+        # 兩個半形 ~ 會被 Markdown 當成刪除線，「加重 2~10%」曾經顯示成「加重 210%」。
+        self.assertEqual(clean_text("做 8~9 下，再加重 2~10%"), "做 8～9 下，再加重 2～10%")
+        message = describe_checks({"text": "建議", "problems": {"數字": ["範圍「8~10 下」", "範圍「2~3 組」"]}})
+        self.assertNotIn("~", message)
+        self.assertIn("8～10 下", message)
 
     def test_terms_are_explained_once(self):
         text = explain_terms("估算 1RM 為 76。1RM 是估計值，RPE（費力程度）為 8，RPE 很重要。")

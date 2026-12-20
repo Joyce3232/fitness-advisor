@@ -313,6 +313,11 @@ def _check_plan(reply, doc_ids):
     return points, ""
 
 
+def full_width_tilde(text):
+    """把半形的 ~ 換成全形。Markdown 會把兩個 ~ 之間當成刪除線，讓「8~9 下」顯示成「89 下」。"""
+    return text.replace("~", "～")
+
+
 def clean_text(text):
     """統一特殊字元與引用格式，並移除數字中當作千分位的空格，例如「3 920」。"""
     text = re.sub(r"(?<=\d)[\u00a0\u202f\u2009](?=\d{3}(?!\d))", "", text)
@@ -321,7 +326,7 @@ def clean_text(text):
         r"[\[【]\s*(doc_\d+(?:\s*[,，、;；]\s*doc_\d+)*)\s*[\]】]",
         lambda match: "".join(f"[{doc_id}]" for doc_id in re.findall(r"doc_\d+", match[1])), text,
     )
-    return text.translate(_CHARACTERS).strip()
+    return full_width_tilde(text.translate(_CHARACTERS)).strip()
 
 
 def explain_terms(text):
@@ -439,5 +444,6 @@ def describe_checks(result):
         return "⚠️ 重寫後仍沒有通過**安全檢查**，所以不顯示這次的建議。計算結果不受影響，可以再試一次。"
     if result["problems"]:
         messages = [f"- {name}：{message}" for name, items in result["problems"].items() for message in items]
-        return "**⚠️ 重寫後仍有以下項目沒有通過檢查，請不要直接採用相關內容**\n\n" + "\n".join(messages)
+        # 檢查時會把全形符號轉成半形，顯示前要換回來。
+        return "**⚠️ 重寫後仍有以下項目沒有通過檢查，請不要直接採用相關內容**\n\n" + full_width_tilde("\n".join(messages))
     return "✅ 已通過引用、數字、動作、推測、安全與完整性檢查。這是程式的規則檢查，仍可能有遺漏。"

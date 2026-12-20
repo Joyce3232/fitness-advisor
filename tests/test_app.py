@@ -111,6 +111,7 @@ class AskTest(unittest.TestCase):
         self.assertEqual(app.add_question("  ", []), ([], "", ""))
         messages, box, pending = app.add_question(" RPE 是什麼？ ", [])
         self.assertEqual((messages, box, pending), ([{"role": "user", "content": "RPE 是什麼？"}], "", "RPE 是什麼？"))
+        self.assertEqual(app.add_question("8~12 下還是 6~8 下？", [])[2], "8～12 下還是 6～8 下？")
 
     def test_empty_question_does_nothing(self):
         with patch("app.answer") as mock:

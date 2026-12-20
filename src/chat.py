@@ -6,7 +6,7 @@
 
 import re
 
-from src.advisor import MAX_RETRIES, SAFETY_QUERIES, clean_text, cited_docs, explain_terms, format_references, retrieve
+from src.advisor import MAX_RETRIES, SAFETY_QUERIES, clean_text, cited_docs, explain_terms, format_references, full_width_tilde, retrieve
 from src.checks import (
     assess_risk, check_citations, check_exercises, check_numbers, check_ranges, check_referral, check_safety,
     find_doc_ids, severe_message,
@@ -120,7 +120,7 @@ def format_answer(result):
         parts.append("**參考來源**\n" + format_references(result["references"]))
     if result["problems"]:
         messages = "\n".join(f"- {name}：{message}" for name, items in result["problems"].items() for message in items)
-        parts.append(f"**⚠️ 重寫後仍有檢查沒有通過，請小心參考**\n{messages}")
+        parts.append(f"**⚠️ 重寫後仍有檢查沒有通過，請小心參考**\n{full_width_tilde(messages)}")
     if result["used"]:
         parts.append(f"<sub>使用模型：{'、'.join(dict.fromkeys(result['used']))}</sub>")
     return "\n\n".join(parts)

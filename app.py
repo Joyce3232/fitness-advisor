@@ -14,7 +14,9 @@ from pathlib import Path
 import gradio as gr
 from dotenv import load_dotenv
 
-from src.advisor import EQUIPMENT, EXPERIENCES, GOALS, AdvisorError, advise, describe_checks, format_references, missing_profile
+from src.advisor import (
+    EQUIPMENT, EXPERIENCES, GOALS, AdvisorError, advise, describe_checks, format_references, full_width_tilde, missing_profile,
+)
 from src.chat import MAX_QUESTION, ChatError, answer, format_answer
 from src.analysis import PLATEAU_RULE, exercise_history, week_comparison
 from src.checks import assess_risk, severe_message
@@ -381,7 +383,7 @@ def format_advice(result):
 def add_question(question, messages):
     """先把問題顯示在對話中，回傳 (對話紀錄, 清空的輸入框, 要回答的問題)。"""
     messages = list(messages or [])
-    question = (question or "").strip()
+    question = full_width_tilde((question or "").strip())
     if not question:
         return messages, "", ""
     return messages + [{"role": "user", "content": question}], "", question
